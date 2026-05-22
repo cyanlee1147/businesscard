@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>名片生成器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600;900&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1209;
+    --cream: #f5efe3;
+    --gold: #c9a84c;
+    --gold-light: #e8d5a0;
+    --rust: #8b3a2a;
+    --sage: #4a5e4a;
+    --paper: #faf6ee;
+    --shadow: rgba(26,18,9,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--cream);
+    font-family: 'Noto Serif TC', serif;
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 80px;
+    background-image:
+      radial-gradient(ellipse at 20% 10%, rgba(201,168,76,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 90%, rgba(139,58,42,0.06) 0%, transparent 50%);
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  .header-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .header h1 em {
+    font-style: italic;
+    color: var(--rust);
+  }
+  .header-line {
+    width: 60px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    margin: 16px auto 0;
+  }
+
+  /* Layout */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    width: 100%;
+    max-width: 1100px;
+    align-items: start;
+  }
+
+  /* Form Panel */
+  .form-panel {
+    background: white;
+    border: 1px solid rgba(201,168,76,0.3);
+    border-radius: 4px;
+    padding: 36px;
+    box-shadow: 4px 4px 0 rgba(201,168,76,0.15), 0 8px 32px var(--shadow);
+  }
+  .panel-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--gold-light);
+  }
+
+  .field-group { margin-bottom: 20px; }
+  .field-group label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--sage);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    font-family: 'DM Mono', monospace;
+  }
+  .field-group input,
+  .field-group textarea,
+  .field-group select {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 2px;
+    background: var(--paper);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 14px;
+    color: var(--ink);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .field-group input:focus,
+  .field-group textarea:focus,
+  .field-group select:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(201,168,76,0.1);
+  }
+  .field-group textarea { height: 60px; resize: vertical; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* Style Selector */
+  .style-selector {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .style-btn {
+    padding: 8px 4px;
+    border: 1px solid rgba(201,168,76,0.4);
+    border-radius: 2px;
+    background: var(--paper);
+    cursor: pointer;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--ink);
+    text-align: center;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .style-btn:hover { border-color: var(--gold); background: var(--cream); }
+  .style-btn.active {
+    background: var(--ink);
+    color: var(--gold);
+    border-color: var(--ink);
+  }
+  .style-dot {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    margin: 0 auto 4px;
+  }
+
+  /* Export Button */
+  .export-btn {
+    width: 100%;
+    margin-top: 28px;
+    padding: 14px;
+    background: var(--ink);
+    color: var(--gold);
+    border: none;
+    border-radius: 2px;
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+  }
+  .export-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 40%, rgba(201,168,76,0.15));
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .export-btn:hover { background: #2d2010; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(26,18,9,0.3); }
+  .export-btn:hover::before { opacity: 1; }
+  .export-btn:active { transform: translateY(0); }
+
+  /* Preview Panel */
+  .preview-panel {
+    position: sticky;
+    top: 40px;
+  }
+  .preview-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  /* === NAMECARD === */
+  #namecard-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  #namecard {
+    width: 400px;
+    height: 220px;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.2), 0 2px 8px rgba(0,0,0,0.1);
+    flex-shrink: 0;
+  }
+
+  /* Style: Classic */
+  #namecard.style-classic {
+    background: #faf6ee;
+    border: 1px solid #d4b97a;
+  }
+  #namecard.style-classic .nc-bg { display: none; }
+  #namecard.style-classic .nc-accent {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #c9a84c, #8b3a2a);
+  }
+  #namecard.style-classic .nc-corner {
+    position: absolute;
+    width: 40px; height: 40px;
+    opacity: 0.3;
+  }
+  #namecard.style-classic .nc-corner.tl { top: 10px; left: 14px; border-top: 1.5px solid #c9a84c; border-left: 1.5px solid #c9a84c; }
+  #namecard.style-classic .nc-corner.br { bottom: 10px; right: 14px; border-bottom: 1.5px solid #c9a84c; border-right: 1.5px solid #c9a84c; }
+  #namecard.style-classic .nc-name { color: #1a1209; font-size: 26px; }
+  #namecard.style-classic .nc-title { color: #8b3a2a; }
+  #namecard.style-classic .nc-divider { background: linear-gradient(90deg, #c9a84c, transparent); }
+  #namecard.style-classic .nc-info-item { color: #4a5e4a; }
+  #namecard.style-classic .nc-company { color: #1a1209; }
+
+  /* Style: Dark */
+  #namecard.style-dark {
+    background: #0f0f0f;
+  }
+  #namecard.style-dark .nc-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 30% 50%, #1e1608 0%, #0f0f0f 70%);
+  }
+  #namecard.style-dark .nc-accent {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, #c9a84c, #8b3a2a, #c9a84c);
+  }
+  #namecard.style-dark .nc-corner { display: none; }
+  #namecard.style-dark .nc-name { color: #f0e8d0; font-size: 26px; }
+  #namecard.style-dark .nc-title { color: #c9a84c; }
+  #namecard.style-dark .nc-divider { background: linear-gradient(90deg, #c9a84c44, transparent); }
+  #namecard.style-dark .nc-info-item { color: #9a9080; }
+  #namecard.style-dark .nc-company { color: #c9a84c; }
+
+  /* Style: Minimal */
+  #namecard.style-minimal {
+    background: #ffffff;
+    border: 1px solid #e0e0e0;
+  }
+  #namecard.style-minimal .nc-bg { display: none; }
+  #namecard.style-minimal .nc-accent { display: none; }
+  #namecard.style-minimal .nc-corner { display: none; }
+  #namecard.style-minimal .nc-name { color: #111; font-size: 26px; }
+  #namecard.style-minimal .nc-title { color: #666; letter-spacing: 2px; }
+  #namecard.style-minimal .nc-divider { background: #ddd; height: 1px; }
+  #namecard.style-minimal .nc-info-item { color: #555; }
+  #namecard.style-minimal .nc-company { color: #111; }
+
+  /* Style: Ink */
+  #namecard.style-ink {
+    background: #1a2535;
+  }
+  #namecard.style-ink .nc-bg {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, #1a2535 0%, #0d1a2b 100%);
+  }
+  #namecard.style-ink .nc-accent {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #4a9eff, #9b59b6);
+  }
+  #namecard.style-ink .nc-corner { display: none; }
+  #namecard.style-ink .nc-name { color: #ffffff; font-size: 26px; }
+  #namecard.style-ink .nc-title { color: #4a9eff; letter-spacing: 2px; }
+  #namecard.style-ink .nc-divider { background: linear-gradient(90deg, #4a9eff44, transparent); }
+  #namecard.style-ink .nc-info-item { color: #8aabb8; }
+  #namecard.style-ink .nc-company { color: #9b59b6; }
+
+  /* Style: Rose */
+  #namecard.style-rose {
+    background: #fff8f5;
+    border: 1px solid #f0c4b4;
+  }
+  #namecard.style-rose .nc-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 80% 20%, #fce8de 0%, transparent 60%);
+  }
+  #namecard.style-rose .nc-accent {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #e8857a, #c45b6e);
+  }
+  #namecard.style-rose .nc-corner { display: none; }
+  #namecard.style-rose .nc-name { color: #2d1a1a; font-size: 26px; }
+  #namecard.style-rose .nc-title { color: #c45b6e; letter-spacing: 2px; }
+  #namecard.style-rose .nc-divider { background: linear-gradient(90deg, #e8857a55, transparent); }
+  #namecard.style-rose .nc-info-item { color: #7a5555; }
+  #namecard.style-rose .nc-company { color: #2d1a1a; }
+
+  /* Style: Forest */
+  #namecard.style-forest {
+    background: #f2f5f0;
+    border: 1px solid #c5d4bc;
+  }
+  #namecard.style-forest .nc-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 15% 80%, #dde8d5 0%, transparent 55%);
+  }
+  #namecard.style-forest .nc-accent {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: linear-gradient(180deg, #5a7a4a, #3d5c35);
+  }
+  #namecard.style-forest .nc-corner { display: none; }
+  #namecard.style-forest .nc-name { color: #1e2e1a; font-size: 26px; }
+  #namecard.style-forest .nc-title { color: #5a7a4a; letter-spacing: 2px; }
+  #namecard.style-forest .nc-divider { background: linear-gradient(90deg, #5a7a4a55, transparent); }
+  #namecard.style-forest .nc-info-item { color: #4a6040; }
+  #namecard.style-forest .nc-company { color: #1e2e1a; }
+
+  /* Card inner content */
+  .nc-inner {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 28px 32px 24px 42px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .nc-top {}
+  .nc-name {
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 6px;
+  }
+  .nc-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    margin-bottom: 0;
+  }
+  .nc-divider {
+    width: 100%;
+    height: 1px;
+    margin: 12px 0;
+  }
+  .nc-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .nc-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .nc-info-item {
+    font-family: 'DM Mono', monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .nc-info-icon { font-size: 9px; opacity: 0.7; }
+  .nc-company-wrap { text-align: right; }
+  .nc-company {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  .nc-tagline {
+    font-family: 'DM Mono', monospace;
+    font-size: 8.5px;
+    letter-spacing: 1px;
+    opacity: 0.55;
+    margin-top: 2px;
+  }
+
+  /* Hint text */
+  .preview-hint {
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 1px;
+    margin-top: 14px;
+    opacity: 0.7;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: var(--gold);
+    padding: 12px 28px;
+    border-radius: 2px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 780px) {
+    .workspace { grid-template-columns: 1fr; }
+    .preview-panel { position: static; }
+    #namecard { width: 340px; height: 187px; }
+    .nc-inner { padding: 22px 24px 18px 34px; }
+    .nc-name { font-size: 22px !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <p class="header-label">Personal Branding Tool</p>
+  <h1>名片 <em>生成器</em></h1>
+  <div class="header-line"></div>
+</header>
+
+<div class="workspace">
+  <!-- Form -->
+  <div class="form-panel">
+    <p class="panel-title">✦ 輸入資訊</p>
+
+    <div class="field-group">
+      <label>姓名</label>
+      <input type="text" id="f-name" placeholder="例：王大明" oninput="update()">
+    </div>
+
+    <div class="field-row">
+      <div class="field-group">
+        <label>英文名 / 拼音</label>
+        <input type="text" id="f-name-en" placeholder="David Wang" oninput="update()">
+      </div>
+      <div class="field-group">
+        <label>職稱</label>
+        <input type="text" id="f-title" placeholder="Senior Designer" oninput="update()">
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>公司 / 組織</label>
+      <input type="text" id="f-company" placeholder="Acme Studio" oninput="update()">
+    </div>
+
+    <div class="field-row">
+      <div class="field-group">
+        <label>電話</label>
+        <input type="text" id="f-phone" placeholder="+886 912 345 678" oninput="update()">
+      </div>
+      <div class="field-group">
+        <label>Email</label>
+        <input type="text" id="f-email" placeholder="hello@email.com" oninput="update()">
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-group">
+        <label>網站</label>
+        <input type="text" id="f-web" placeholder="www.yoursite.com" oninput="update()">
+      </div>
+      <div class="field-group">
+        <label>副標語（選填）</label>
+        <input type="text" id="f-tagline" placeholder="Design · Brand · Story" oninput="update()">
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>名片風格</label>
+      <div class="style-selector">
+        <button class="style-btn active" data-style="classic" onclick="setStyle('classic', this)">
+          <span class="style-dot" style="background:linear-gradient(135deg,#faf6ee,#c9a84c)"></span>
+          古典金
+        </button>
+        <button class="style-btn" data-style="dark" onclick="setStyle('dark', this)">
+          <span class="style-dot" style="background:linear-gradient(135deg,#1a1209,#c9a84c)"></span>
+          暗夜金
+        </button>
+        <button class="style-btn" data-style="minimal" onclick="setStyle('minimal', this)">
+          <span class="style-dot" style="background:linear-gradient(135deg,#fff,#ddd)"></span>
+          極簡白
+        </button>
+        <button class="style-btn" data-style="ink" onclick="setStyle('ink', this)">
+          <span class="style-dot" style="background:linear-gradient(135deg,#1a2535,#4a9eff)"></span>
+          深海藍
+        </button>
+        <button class="style-btn" data-style="rose" onclick="setStyle('rose', this)">
+          <span class="style-dot" style="background:linear-gradient(135deg,#fff8f5,#c45b6e)"></span>
+          玫瑰紅
+        </button>
+        <button class="style-btn" data-style="forest" onclick="setStyle('forest', this)">
+          <span class="style-dot" style="background:linear-gradient(135deg,#f2f5f0,#5a7a4a)"></span>
+          森林綠
+        </button>
+      </div>
+    </div>
+
+    <button class="export-btn" onclick="exportCard()">
+      ↓ 輸出名片圖檔
+    </button>
+  </div>
+
+  <!-- Preview -->
+  <div class="preview-panel">
+    <p class="preview-label">✦ 即時預覽</p>
+    <div id="namecard-wrap">
+      <div id="namecard" class="style-classic">
+        <!-- BG layer -->
+        <div class="nc-bg"></div>
+        <!-- Accent bar -->
+        <div class="nc-accent"></div>
+        <!-- Corner decorations -->
+        <div class="nc-corner tl"></div>
+        <div class="nc-corner br"></div>
+        <!-- Content -->
+        <div class="nc-inner">
+          <div class="nc-top">
+            <div class="nc-name" id="nc-name">王大明</div>
+            <div class="nc-title" id="nc-title">Senior Designer</div>
+            <div class="nc-divider"></div>
+          </div>
+          <div class="nc-bottom">
+            <div class="nc-info" id="nc-info">
+              <span class="nc-info-item"><span class="nc-info-icon">✆</span><span id="nc-phone">+886 912 345 678</span></span>
+              <span class="nc-info-item"><span class="nc-info-icon">✉</span><span id="nc-email">hello@email.com</span></span>
+              <span class="nc-info-item"><span class="nc-info-icon">◎</span><span id="nc-web">www.yoursite.com</span></span>
+            </div>
+            <div class="nc-company-wrap">
+              <div class="nc-company" id="nc-company">Acme Studio</div>
+              <div class="nc-tagline" id="nc-tagline">Design · Brand · Story</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="preview-hint">實際輸出為 2× 高解析度</p>
+  </div>
+</div>
+
+<div class="toast" id="toast">✓ 名片已儲存！</div>
+
+<script>
+let currentStyle = 'classic';
+
+function val(id) {
+  return document.getElementById(id).value.trim();
+}
+
+function setText(id, text, fallback) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text || fallback || '';
+}
+
+function toggleInfo(wrapId, textId, text) {
+  const wrap = document.querySelector(`[data-wrap="${wrapId}"]`);
+  // We handle visibility inline below
+}
+
+function update() {
+  const name = val('f-name') || '姓名';
+  const nameEn = val('f-name-en');
+  const title = val('f-title') || 'TITLE';
+  const company = val('f-company') || '';
+  const phone = val('f-phone');
+  const email = val('f-email');
+  const web = val('f-web');
+  const tagline = val('f-tagline');
+
+  // Name: show both Chinese and English if provided
+  const displayName = nameEn ? `${name}` : name;
+  setText('nc-name', displayName, '姓名');
+  if (nameEn) {
+    document.getElementById('nc-title').innerHTML = `<span style="opacity:0.5;margin-right:8px;font-size:9px">${nameEn}</span>${title.toUpperCase()}`;
+  } else {
+    setText('nc-title', title.toUpperCase(), 'TITLE');
+  }
+  setText('nc-company', company, '');
+  setText('nc-tagline', tagline, '');
+
+  // Info items
+  const phoneEl = document.getElementById('nc-phone').closest('.nc-info-item');
+  const emailEl = document.getElementById('nc-email').closest('.nc-info-item');
+  const webEl = document.getElementById('nc-web').closest('.nc-info-item');
+
+  setText('nc-phone', phone);
+  phoneEl.style.display = phone ? 'flex' : 'none';
+
+  setText('nc-email', email);
+  emailEl.style.display = email ? 'flex' : 'none';
+
+  setText('nc-web', web);
+  webEl.style.display = web ? 'flex' : 'none';
+}
+
+function setStyle(style, btn) {
+  currentStyle = style;
+  document.getElementById('namecard').className = 'style-' + style;
+  document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function exportCard() {
+  const card = document.getElementById('namecard');
+  const btn = document.querySelector('.export-btn');
+  btn.textContent = '生成中…';
+  btn.disabled = true;
+
+  html2canvas(card, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: null,
+    logging: false
+  }).then(canvas => {
+    const name = val('f-name') || 'namecard';
+    const link = document.createElement('a');
+    link.download = `${name}_名片.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('✓ 名片已儲存！');
+    btn.textContent = '↓ 輸出名片圖檔';
+    btn.disabled = false;
+  }).catch(() => {
+    showToast('⚠ 輸出失敗，請再試一次');
+    btn.textContent = '↓ 輸出名片圖檔';
+    btn.disabled = false;
+  });
+}
+
+// Init
+update();
+</script>
+</body>
+</html>
